@@ -1,140 +1,101 @@
 ---
 name: wuji-cli-doctor
-description: "Run health self-checks on Wuji devices with wuji doctor: EMF disconnect detection (pinpoints the affected finger and tells RX faults from TX faults) and tactile sensor dead pixel / bad row / bad column detection, plus active diagnostic items like the Wuji Hand 2 thumb-opposition check. Use when the user reports a glove not working, abnormal sensor data, needs to verify thumb-to-finger motion, or asks for troubleshooting or a device checkup."
+description: "Run health checks on Wuji devices with wuji device check (permanent alias: wuji doctor): EMF disconnect detection, tactile sensor dead pixel / bad row / bad column detection, and a firmware version report for every device. Use wuji system check for host-only checks and wuji device selftest for the Wuji Hand 2 communication self-test (comm_reliability). Use when a glove is not working, sensor data is abnormal, a firmware update may be available, communication drops are suspected, or a device checkup is needed."
 compatibility: Requires Wuji CLI installed with the wuji executable available on PATH. Run `wuji update --skills` first so these skills match the installed CLI version.
 metadata:
   author: wuji-technology
-  version: "2026.11.23"
+  version: "2026.12.7"
   requires:
     bins:
       - wuji
-  cliHelp: "wuji doctor --help"
+  cliHelp: "wuji device check --help"
 ---
 
-`wuji doctor` connects to each device, samples real-time data (about 100 frames, done within seconds), and prints a tree-style checkup report.
+`wuji device check` (permanent alias `wuji doctor`) connects to each device, samples real-time data (about 100 frames, done within seconds), and prints a tree-style checkup report.
 
 Currently supported devices and fault types:
 
+- all devices
+  - Firmware version: compares the device's firmware with the latest catalog version. An available update or an unavailable version check is a warning and does not change the exit code. The lookup has a 5-second wait budget and runs alongside sensor sampling. Update guidance uses `wuji firmware update --sn <SN>`.
 - wuji_glove
   - EMF disconnect detection: pinpoints the affected finger and tells RX (receive) faults from TX (transmit) faults
   - Tactile sensor dead pixel / bad row / bad column detection (keep the glove static — don't wear or press it, or false positives may occur)
+- wuji_hand_2 (`wuji device selftest`)
+  - `comm_reliability`: read-only communication self-test (requires a direct network cable connection). Checks the computer-to-device link, real-time state stream continuity, and finger communication without moving the joints or altering device parameters
 
 ## Usage
 
 ```bash
-wuji doctor                           # Run the default item: read-only checkup on every device
-wuji doctor --sn <SN>                 # Read-only checkup on one device
-wuji doctor -v                        # Show all check items (passing items hidden by default)
-wuji doctor --json                    # The same information as the tree report, as structured JSON
-wuji doctor --list                    # List every diagnostic item (local query, no connection)
-wuji doctor ITEM [--sn <SN> | --address <IP:PORT>]  # Run one specific item
+wuji device check                    # Read-only checkup on every applicable device (alias: wuji doctor)
+wuji device check --sn <SN>          # Read-only checkup on one device
+wuji device check -v                 # Show all check items (passing items hidden by default)
+wuji device check --json             # The same information as the tree report, as structured JSON
+wuji system check                    # Host-only checks: CLI/SDK versions, OS, network interfaces
+wuji device selftest --list          # List selftest items (local query)
+wuji device selftest comm_reliability --sn <SN>  # Run the read-only Wuji Hand 2 communication self-test
 ```
 
-Without an ITEM, `wuji doctor` runs the `default` item (the read-only checkup). Every check
-`wuji doctor` can run is an item; `wuji doctor --list` lists them without connecting to a device.
-Running an active item with `--sn` or `--address` acquires the device exclusively first, and an SDK connection error keeps its
-standard exit code (for example `4` when the device is unreachable or the session is already held); the read-only `default` checkup records a device connection failure in the report and exits `1`.
-In JSON output, only items with side effects carry an `effects` field (read-only items such as
-`default` omit it): `moves_device` marks items that drive physical motion.
+With no target, `wuji device check` checks host facts first, then every scanned device,
+with no selection prompt and no `--sn` required. `--sn` / `--address` narrows the device
+check to that one device.
+`wuji doctor` is a permanent alias for `wuji device check` — same arguments, same report,
+same exit codes, no deprecation warning. The capability splits into three entries:
+`wuji system check` never touches a device, `wuji device check` runs the per-device recipes, and
+`wuji device selftest` runs one named item on a single target device (`comm_reliability` for
+`wuji_hand_2`, requiring an exclusive direct network cable connection; omitting `--sn` and
+`--address` opens a selector in an interactive terminal or exits `2` `missing_argument` in
+`--json` / `--jsonl` mode).
+Connection and collection failures use standard exit codes: `4` for an unreachable device,
+a held session, a timeout, or a disconnection, `2` for an invalid threshold configuration,
+and `1` for an unclassified error. The read-only `device check` includes these failures in its
+report, separately from real check failures, which return `3`.
+When several results coexist, the exit-code priority is `3 > 1 > 2 > 4 > 0`, not numeric order.
+Firmware warnings do not raise the exit code.
 
-## Active Items
+## Report envelope
 
-Active items drive the device. Run them only when the operator has prepared a clear motion area,
-accepts the motion, and confirms the target serial number matches the hand in front of them.
-
-An active item also reconfigures the hand before it drives it. Record the current effort limit and
-MIT gains first (`wuji get effort_limit`, `wuji get mit_params`) — the run writes them back, and
-this is the only way back if the process is killed outright (SIGKILL, power loss).
-
-The current list contains one active item:
-
-- `thumb_opposition` (`wuji_hand_2` only): checks `joint_states` and `joint_diagnostics`,
-  confirms the serial-number hand side, then drives the index, middle, ring, and pinky in order.
-  Each finger uses controller force setpoints of 2 N, 4 N, and 6 N — controller settings, not
-  calibrated physical force measurements. The timeout is 120 seconds. Press Ctrl+C once to stop
-  safely; the command unloads the hand before releasing the device.
-  Each finger also has 10 seconds to reach the thumb. A finger that does not get there in time is
-  skipped, the remaining fingers still run, and the result is `indeterminate` with that finger
-  named in `summary.message`. Clear anything blocking the hand and run the item again.
-
-```bash
-wuji doctor thumb_opposition --sn <SN>
-wuji doctor thumb_opposition --sn <SN> --json
-wuji doctor thumb_opposition --sn <SN> --jsonl
-```
-
-In a human-readable terminal, omitting both `--sn` and `--address` for an active item opens a device selector filtered to applicable devices (including when one applicable device is found, due to the Exit option; if none is found, it exits 4 `no_device`). Read the serial number in the selection before you continue. Passing `--address` selects that endpoint directly. Outside a terminal or in `--json` / `--jsonl` mode, pass `--sn` or `--address` explicitly (omitting both exits 2 `missing_argument`).
-
-In human mode, an active item prints its preconditions, then waits for a `proceed? [y/N]` answer.
-It sends no drive command before you answer `y`; any other answer aborts and exits 0 (declining is not a failure). The `--json`
-and `--jsonl` modes have no prompt: without an explicit authorization flag the item is rejected
-with exit code 2 and `reason: "missing_yes"` before it connects, and the error message lists the preconditions to confirm.
-When that error appears, stop and confirm each listed precondition with the user before
-re-running with the authorization flag the message names. Read-only items such as `default`
-never require it and silently accept it.
-
-An active item reports its result in JSON and JSONL through the envelope fields. `verdict` is
+A report carries its result in JSON and JSONL through the envelope fields. `verdict` is
 snake_case — `pass`, `fail`, `warn`, `skip`, `indeterminate`, or `unsupported` — and `summary`
 carries `label`, `message`, and `next_action`. `checks` is always present; it is an empty array
-when the item produced no check tree. Human mode shows a verdict label, and the per-finger table
-uses uppercase status words (`PASS` / `FAIL` / `NOT_RUN`).
+when the item produced no check tree. Human mode shows a verdict label; when an item emits a check
+tree it is rendered underneath.
 
 Verdict meanings:
 
-- `pass`: the run completed and the hand reached a safe state.
-- `fail`: the run completed and at least one check failed. The motion was carried out — this is
-  not a run that stopped early.
+- `pass`: every check passed.
+- `fail`: the run completed and at least one check failed.
 - `indeterminate`: the run stopped before a safe verdict (failed precondition, execution error,
   Ctrl+C, or a check that could not run).
-- `unsupported`: the device cannot run the item.
+- `unsupported`: after passing the exclusive connection gate, the connected device, transport, or
+  firmware does not support the item.
 - `warn` / `skip`: the run finished, but a check raised an informational anomaly, or a check
   didn't apply.
 
-Human mode writes preconditions to stderr and the final report to stdout — a verdict card plus a
-per-finger table (`finger`, `status`, `force stages`) derived from the same `checks`. JSON and
-JSONL modes emit no preconditions.
-
-Exit codes: 0 = pass, or the operator declined the confirmation prompt (declining is not a
-failure), 1 = fail / unsupported / timeout (including a finger skipped by the 10-second approach
-limit), 2 = parameter error (unknown item, missing `--sn`/`--address`, or inapplicable target), 4 = the device is
-unreachable or its session is held by another program, 130 = the operator stopped the run (Ctrl+C
-or selector cancellation). If the command says another program uses the device, close
-that program and retry with the same serial number.
-
-### Device parameter changes
-
-`device_changes` reports the parameters an active item changed and could not write back: absent
-means the run restored everything, present means it left the device altered. When present, the
-report names each parameter and its joints and gives the values to write back:
-
-- `param` and `targets` name the parameter and its joints
-- `expected` gives the values to write back, one per joint; `null` where the original value is
-  unknown
-
-`verdict` and the exit code ignore this field. Write the values back with
-`wuji set <param> <value> --sn <SN>` (see the wuji-cli-base skill); if a parameter cannot be
-written from the CLI, follow the support channel (see the wuji-cli-support skill).
-
-```json
-"device_changes": {
-  "unrestored": [{"param": "effort_limit", "targets": [5, 6], "reason": "readback mismatch", "expected": [1.5, 1.5]}]
-}
-```
+Exit codes: 0 = pass / warn / skip, 1 = indeterminate or an execution error that stopped the run
+before a verdict, 2 = parameter error (unknown item, missing `--sn`/`--address` in non-interactive
+mode) or the device, transport, or firmware cannot run the item (`unsupported`),
+3 = at least one check failed, 4 = no applicable device was found, the device is unreachable, its
+session is held by another program (`session_held`), or the run timed out or lost its connection
+(for `comm_reliability`, a connection loss after testing starts counts as a link failure and exits
+`3`), 70 = an internal CLI error, 130 = the operator stopped the run (Ctrl+C or selector
+cancellation). An `indeterminate` report can exit `1`, `4`, `70`, or `130`, depending on the cause.
+If the command says another program uses the device, close that program and retry with the same
+serial number.
 
 ## Reading the Report
 
 - Status: ✔ pass / ! warn (informational anomaly) / ✘ fail (confirmed fault) / ~ skip (the check didn't apply or couldn't run)
 - `Tip:` lines are fix suggestions
-- Exit code: 0 = no fail (warns allowed). 1 = a fail exists or diagnosis couldn't complete, directly usable in scripts. No device attached is not an error — the host-environment and discovery checks still run and determine the exit code.
-- `Studio` (Wuji Studio) is end of life. The Software group omits the Studio node when Studio isn't installed, and reports `! <version> (end-of-life, switch to Wuji CLI)` with a migration tip when it is. That warn does not make the exit code 1.
+- Exit code: 0 = pass (warns and skips allowed). 3 = at least one check failed (`check_failed`). 4 = the device is unreachable or no device was found (`no_device` / `no_response`); the host-environment and discovery checks still produce their report. 1 = the diagnosis could not run to a conclusion. All codes are script-friendly.
+- `Studio` (Wuji Studio) is end of life. The Software group omits the Studio node when Studio isn't installed, and reports `! <version> (end-of-life, switch to Wuji CLI)` with a migration tip when it is. That warn does not make the exit code 3.
 - Tactile check results are for reference only (capped at warn). Verify via the tactile matrix in wuji viz
-- Duplicate device IP and host-subnet checks run only when discovery finds a UDP device. If every device uses USB or Zenoh, both checks show `~ not attempted: no UDP devices`. These skipped checks don't make the exit code 1.
-- Devices without a diagnostic recipe show a ~ connect & diagnose node. This skipped node doesn't make the exit code 1. Connection or data-collection failures still show ✘ and return 1.
+- Duplicate device IP and host-subnet checks run only when discovery finds a UDP device. If every device uses USB or Zenoh, both checks show `~ not attempted: no UDP devices`. These skipped checks don't make the exit code 3.
+- Every device reports a `Firmware version` node: ✔ up to date, or ! when an update is available or the latest version could not be checked. Devices without a device-specific recipe still report the universal checks. Connection or data-collection failures may show ✘, but are not confirmed check failures: they return `4` for an unreachable device, a timeout, or a disconnection, `2` for an invalid threshold configuration, or `1` for an unclassified error. Real check failures return `3`. Combined results use priority `3 > 1 > 2 > 4 > 0`.
 
 ## Examples
 
 ```bash
-$ wuji doctor
+$ wuji device check
 
  ══════ Environment ══════
 ~ Software: version info incomplete
@@ -155,10 +116,12 @@ $ wuji doctor
 └─ ✔ Host subnet
 
 ══════ wuji_glove: WG1KXXXXXXXXXX01 ══════
+├─ ✔ Firmware version: 0.12.0 (up to date)
 ├─ ✔ EMF disconnect check: all 5 fingers normal
 └─ ! tactile dead-pixel check: 0 dead pixels, 0 bad rows, 0 bad cols
 
 ══════ wuji_glove: WG1KXXXXXXXXXX02 ══════
+├─ ✔ Firmware version: 0.12.0 (up to date)
 ├─ ✔ EMF disconnect check: all 5 fingers normal
 └─ ! tactile dead-pixel check: 0 dead pixels, 2 bad rows, 2 bad cols
    ├─ ! Bad rows: 2 bad row(s)
@@ -166,20 +129,22 @@ $ wuji doctor
    Tip: Tactile check result is for reference only. Verify via the tactile matrix in wuji viz
 ```
 
-`wuji doctor -v` lists every check item. Passing items are hidden by default, so add `-v` to show them all. Device sections only — the Environment / Generic sections shown above are omitted here for brevity (they are printed before the devices in real output):
+`wuji device check -v` lists every check item. Passing items are hidden by default, so add `-v` to show them all. Device sections only — the Environment / Generic sections shown above are omitted here for brevity (they are printed before the devices in real output):
 
 ```bash
-$ wuji doctor
+$ wuji device check
 
 ══════ wuji_glove: WG1KXXXXXXXXXXX ══════
+├─ ✔ Firmware version: 0.12.0 (up to date)
 ├─ ✔ EMF disconnect check: all 5 fingers normal
 └─ ! tactile dead-pixel check: 0 dead pixels, 0 bad rows, 1 bad col
    └─ ! Bad cols: 1 bad col(s)
    Tip: Tactile check result is for reference only. Verify via the tactile matrix in wuji viz
 
-$ wuji doctor -v
+$ wuji device check -v
 
 ══════ wuji_glove: WG1KXXXXXXXXXXX ══════
+├─ ✔ Firmware version: 0.12.0 (up to date)
 ├─ ✔ EMF disconnect check: all 5 fingers normal
 │  ├─ ✔ Thumb
 │  ├─ ✔ Index
@@ -197,20 +162,28 @@ $ wuji doctor -v
    Tip: Tactile check result is for reference only. Verify via the tactile matrix in wuji viz
 ```
 
-Every diagnostic item reports in the same envelope. One run reports only the item it ran
-(`default` when no ITEM is given):
+Every diagnostic item reports in the same envelope:
 
 |Field|Meaning|
 |---|---|
-|`item`|Diagnostic item that produced the report (`default` for a bare `wuji doctor`)|
+|`item`|Diagnostic item that produced the report: `default` for `wuji device check` (alias `wuji doctor`), `host` for `wuji system check`, and the explicitly selected selftest item name (such as `comm_reliability`) otherwise|
 |`device`|Applies-to device, or `all` for items that span devices|
 |`sn`|Targeted serial number; omitted when the item spans devices|
 |`verdict`|`pass \| fail \| warn \| skip \| indeterminate \| unsupported`, derived from `checks`; active items report `pass` only when every check passed|
 |`summary`|`{label, message, next_action}` — the one-line conclusion and what to do next|
-|`checks`|Check tree (`id` / `label` / `status` / `summary` / `fix` / `children`); always present, an empty array when the item produced no tree|
-|`device_changes`|Device parameters an active item changed and could not restore; absent unless the run left the device altered (see Device parameter changes)|
+|`checks`|Check tree (`id` / `label` / `status` / `summary` / `fix` / `children`, plus optional `error` on failed device parent nodes); always present, an empty array when the item produced no tree|
 
 For `default`, `checks` holds the host-environment checks first, then one node per device result — the device-discovery node (`Generic`, added whenever a scan ran, even when no device is found) and one node per device titled `wuji_glove: <SN>`. Example:
+
+Connection or collection failures attach a standard `ErrorObject` to the device parent node's
+`error`: `code`, `kind`, `reason`, `message`, and `hint`, with optional `docs`. If several
+collections fail, this is one representative error: the lowest nonzero exit code wins,
+with ties resolved by fixed collection order, not completion order. Successful checks and
+all collection-failure nodes remain in the tree. `error.code` describes that execution
+failure and can differ from the process exit code, which also accounts for check findings.
+Device nodes without execution errors omit `error`. Connection failures retain the
+`connect & diagnose` child, whose `fix` comes from a nonempty `error.hint`. The seven
+top-level envelope fields are unchanged.
 
 Address nodes by `id`, not by `label`: `id` is stable and never changes once released, while
 `label` is human-facing text that may be reworded. Nodes inside a device result can have no
@@ -219,7 +192,7 @@ Address nodes by `id`, not by `label`: `id` is stable and never changes once rel
 The example assumes discovery found a UDP device. With only USB or Zenoh devices, the discovery node and both IP checks use `"status": "skip"`, and the summary states that no UDP device was found.
 
 ```bash
-$ wuji doctor --json
+$ wuji device check --json
 
 {
   "item": "default",

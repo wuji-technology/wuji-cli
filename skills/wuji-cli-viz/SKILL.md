@@ -4,7 +4,7 @@ description: "Visualize live Wuji Hand 2 or Wuji Glove data with the official Re
 compatibility: Requires Wuji CLI installed with the wuji executable available on PATH. Run `wuji update --skills` first so these skills match the installed CLI version.
 metadata:
   author: wuji-technology
-  version: "2026.11.23"
+  version: "2026.12.7"
   requires:
     bins:
       - wuji
@@ -12,6 +12,13 @@ metadata:
 ---
 
 ## Start a Viewer
+
+If the Viewer cache is missing or invalid, an interactive `wuji viz` launch displays a download
+prompt with the Rerun Web Viewer version. When running the command yourself, omit `--json` and
+`--jsonl`, and enter `y` to download the Viewer and continue starting Viz. Launches with `--json`,
+`--jsonl`, or without an interactive terminal reuse a valid cache. If the cache is missing or
+invalid, they exit with code 3 (`dependency_missing`). For chat launches, follow the download
+steps under **Agent Execution Contract**.
 
 `viz` supports Wuji Hand 2 and Wuji Glove. Without `--sn` or `--address`, it scans for both device types:
 
@@ -116,6 +123,24 @@ Choose the invocation from the user's intent before starting the long-running pr
    never add it merely because an Agent is running. Use `--jsonl` (or `--json`) only when the caller
    explicitly needs a machine-readable startup record. Parse the URL only after the `status: "running"`
    record; progress, warnings, and errors are on stderr.
+
+   For plain-text launches, connect stdin and stderr to an Agent-managed TTY. You can capture
+   stdout separately. When the Viewer download prompt appears, ask the user in chat whether to
+   download the displayed version. After explicit approval, send `y` and wait for the Viewer to
+   start in that session. If the user declines, send `n` and end the launch.
+
+   If `dependency_missing` says the Viewer cache path is not a regular file, follow the CLI hint
+   and move the item at the reported path aside before retrying. If the error reports a missing
+   or invalid Viewer archive, retry with the same device using the TTY setup above. Omit `--json`
+   and `--jsonl` to reach the download prompt. Ask the user to run the plain-text command and confirm
+   locally only if the Agent cannot access an interactive terminal.
+
+   For a request that requires structured output, add `--no-open` to the interactive setup run and
+   add `--no-zero` for Hand 2 with tactile hardware or unknown tactile capability. If setup starts
+   the Viewer, stop that session and run the original structured command. If setup caches the
+   Viewer and then fails to connect to the device or start Viz, run the original structured command
+   so the caller receives a structured error. If the download fails or the user declines it, end
+   the launch and report why.
 4. **Choose network exposure deliberately.** Keep the default loopback binding for local use. Add
    `--lan` or `--bind <local-IP>` only when the user explicitly needs a remote browser and the network is
    trusted; these modes have no authentication or TLS.
