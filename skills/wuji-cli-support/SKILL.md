@@ -4,7 +4,7 @@ description: "Use when a customer needs guided troubleshooting or a support repo
 compatibility: Requires Wuji CLI installed with the wuji executable available on PATH, access to local logs and ZIP contents, and wuji-cli-doctor and wuji-cli-logs skills. Online issue matching requires access to docs.wuji.tech. Run `wuji update --skills` first so these skills match the installed CLI version.
 metadata:
   author: wuji-technology
-  version: "2026.11.23"
+  version: "2026.12.7"
   requires:
     bins:
       - wuji
@@ -71,7 +71,7 @@ Unanswered questions don't block collection or reporting. Use "Not provided" for
 Reuse an existing relevant doctor result. Otherwise run:
 
 ```bash
-wuji doctor --json
+wuji device check --json
 ```
 
 For targeted diagnosis, use `--sn <SN>`. Before glove tactile checks, follow the doctor skill's requirement to keep the glove static, unworn, and unpressed. Export also performs device diagnosis, so the same conditions apply. If these conditions can't be met, record the limitation and don't present tactile warnings as confirmed hardware faults.

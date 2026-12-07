@@ -71,17 +71,18 @@ The examples below cover common tasks. Run `wuji <command> --help` for all optio
 Usage: wuji [OPTIONS] [COMMAND]
 
 Commands:
-  device       Discover devices and link state
+  device       Manage devices, check health, and run selftests
   resources    List device parameters and subscribable topics
   get          Read a parameter
   set          Write a parameter
   sub          Subscribe to real-time data
   viz          Visualize live device data in a Rerun Web Viewer
-  doctor       Check device and environment health
+  system       Check system-level prerequisites (CLI/SDK versions, OS, network interfaces)
   logs         Manage device logs and diagnostics
   calib        Calibrate device sensing models
   user         Manage SDK users and calibration data bundles
-  upgrade      Upgrade device firmware (--check first)
+  firmware     Check for updates, list versions, update, and roll back device firmware
+  upgrade      Compatibility entry for firmware commands
   update       Update wuji CLI to the latest release
   completions  Generate shell completion scripts
 
