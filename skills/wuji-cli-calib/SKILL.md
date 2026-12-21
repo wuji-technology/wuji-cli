@@ -1,13 +1,13 @@
 ---
 name: wuji-cli-calib
-description: "Guide safe Wuji Glove calibration with the wuji CLI. Use when the user asks to run or monitor `wuji calib hand-model` or `wuji calib tactile`, interpret calibration progress or errors, cancel an active calibration, inspect the resulting hand model, or choose between hand model and tactile calibration. Route each mode without applying the hand model's user-and-hand rules to tactile's device-specific model."
-compatibility: Requires Wuji CLI installed with the wuji executable available on PATH. Run `wuji update --skills` first so these skills match the installed CLI version.
+description: "Guide safe WUJI Glove calibration with the WUJI CLI. Use when the user asks to run or monitor `wuji calib hand-model` or `wuji calib tactile`, interpret calibration progress or errors, cancel an active calibration, inspect the resulting hand model, or choose between hand model and tactile calibration. Route each mode without applying the hand model's user-and-hand rules to tactile's device-specific model."
+compatibility: Requires WUJI CLI installed with the wuji executable available on PATH. Run `wuji update --skills` first so these skills match the installed CLI version.
 metadata:
   author: wuji-technology
-  version: "2026.12.7"
+  version: "2026.12.21"
 ---
 
-# Wuji CLI Calib
+# WUJI CLI Calib
 
 Route calibration requests to the correct workflow and keep the human in the loop for physical actions and persistent model changes.
 
@@ -22,7 +22,7 @@ Route calibration requests to the correct workflow and keep the human in the loo
 
 - Treat calibration as a persistent state-changing operation. Do not start it for a status, help, planning, or troubleshooting-only request.
 - Before starting, state which calibration mode will run and that the human must perform the prompted physical actions. Obtain confirmation unless the user's current request already explicitly authorizes starting that mode now.
-- Do not add `wuji devices` as a mandatory preflight for the directly watched Human TTY flow. Hand model calibration scans and connects on its own when no selector is supplied. For agent-guided JSONL calibration, resolve the SN and handedness before starting so device selection, overwrite confirmation, and final identity are explicit. Tactile always requires `--sn`.
+- Do not add `wuji device list --no-probe` as a mandatory preflight for the directly watched Human TTY flow. Hand model calibration scans and connects on its own when no selector is supplied. For agent-guided JSONL calibration, resolve the SN and handedness before starting so device selection, overwrite confirmation, and final identity are explicit. Tactile always requires `--sn`.
 - Prefer an explicit `--sn` for hand model calibration when the user has selected a device, and always provide it for tactile. Never choose one of several devices without the user identifying it.
 - Keep the command attached to a streaming terminal session until it emits a terminal event and exits. Do not start a second calibration while one is active.
 - On a cancellation request, send Ctrl+C once and allow the CLI to stop the SDK operation and release the device.
@@ -31,7 +31,7 @@ Route calibration requests to the correct workflow and keep the human in the loo
 ## Report the Outcome
 
 - Report the terminal status, selected device SN, model identity, and output artifact when the command provides them.
-- Distinguish command failure from user cancellation. Calibration exit codes: `0` success, `2` default-user protection or a hand model run on a device that is not a Wuji Glove, `4` hand model connection failure or timeout, `130` cancellation (Ctrl+C or Esc; Ctrl+C ends the process by SIGINT after output is written, so `$?` is 130 and Python `subprocess` reports `-2`, while Esc or `q` at a prompt is a plain exit status; on Windows the process ends with `0xC000013A`), and `1` other failure. Hand model JSON/JSONL errors also carry a numeric `error.code`; a second Ctrl+C during tactile calibration exits immediately with code `130`.
+- Distinguish command failure from user cancellation. Calibration exit codes: `0` success, `2` default-user protection or a hand model run on a device that is not a WUJI Glove, `4` hand model connection failure or timeout, `130` cancellation (Ctrl+C or Esc; Ctrl+C ends the process by SIGINT after output is written, so `$?` is 130 and Python `subprocess` reports `-2`, while Esc or `q` at a prompt is a plain exit status; on Windows the process ends with `0xC000013A`), and `1` other failure. Hand model JSON/JSONL errors also carry a numeric `error.code`; a second Ctrl+C during tactile calibration exits immediately with code `130`.
 - Never infer model ownership from device SN. Use the identity fields returned by the selected calibration mode.
 
 ## Hand Model Calibration Workflow
@@ -46,7 +46,7 @@ Before starting, confirm all of the following:
 - For a directly watched Human TTY run, let the built-in prompt create or switch to the intended named user. For `--json` / `--jsonl` or redirected Human output, switch to a named user before starting; non-interactive output still rejects Default with exit `2`.
 - The Human TTY flow includes fixed-size, colored left/right ANSI pose art when the terminal is at least 81 columns by 38 rows. A smaller terminal hides the art and tells the human to enlarge the window and restart calibration. The art belongs to the CLI and is not bundled with this public Skill; agent-guided JSONL runs use text instructions derived from feedback.
 - The human understands that success publishes `left_hand.urdf` or `right_hand.urdf` for the current SDK user and hot-reloads the hand model for online use. Recalibrating the same user and hand side replaces that stable model even when a different glove is used.
-- A Wuji Glove is powered and reachable over USB or the local network.
+- A WUJI Glove is powered and reachable over USB or the local network.
 
 The Human TTY flow confirms before overwriting an existing hand URDF and defaults to No. Machine modes do not prompt, so obtain confirmation before launching `--json` / `--jsonl` unless the user's current request explicitly authorizes recalibration.
 
@@ -58,13 +58,13 @@ For a human watching the terminal, run:
 wuji calib hand-model
 ```
 
-The Cliclack journey shows the current user's left/right status, offers user creation or switching, scans and lists Wuji Gloves, asks which glove to use, confirms overwrites with a vertical Yes/No selector, and renders the six live pose steps. Pose art is never resized: the CLI displays the complete fixed-size ANSI guide only when the terminal can hold the 60-column guide block and live copy. After a successful publish, `Calibration finished` shows only the user, handedness, and URDF result (with file size and local time). `User show` opens the same full profile inventory as `wuji user show`, `Recalibrate` returns directly to the user-selection entry without an extra confirmation layer, and `Finish` closes without a second success summary. The standard overwrite confirmation still runs after the next device is connected and its handedness is known.
+The Cliclack journey shows the current user's left/right status, offers user creation or switching, scans and lists WUJI Gloves, asks which glove to use, confirms overwrites with a vertical Yes/No selector, and renders the six live pose steps. Pose art is never resized: the CLI displays the complete fixed-size ANSI guide only when the terminal can hold the 60-column guide block and live copy. After a successful publish, `Calibration finished` shows only the user, handedness, and URDF result (with file size and local time). `User show` opens the same full profile inventory as `wuji user show`, `Recalibrate` returns directly to the user-selection entry without an extra confirmation layer, and `Finish` closes without a second success summary. The standard overwrite confirmation still runs after the next device is connected and its handedness is known.
 
 For agent-guided calibration, perform this preflight before starting the state-changing command:
 
 1. Run `wuji user show --json`. Stop if the current user is Default. If the selected hand is already calibrated, obtain overwrite confirmation unless the current request explicitly authorizes recalibration.
-2. Use an SN already selected by the human. Otherwise run `wuji devices --json`; use the sole Wuji Glove or ask the human to choose when several are visible.
-3. Run `wuji get hand_side --sn <SN> --json` and retain `value` as `left` or `right`. Stop if it is missing or invalid.
+2. Use an SN already selected by the human. Otherwise run `wuji device list --no-probe --json`; use the sole WUJI Glove or ask the human to choose when several are visible.
+3. Run `wuji resource get hand_side --sn <SN> --json` and retain `value` as `left` or `right`. Stop if it is missing or invalid.
 4. Start the same device in a persistent streaming terminal:
 
 ```bash
@@ -119,7 +119,7 @@ Avoid flooding the user. Speak when the pose or state changes, when diagnostics 
 Expect exactly one terminal JSONL event:
 
 - `event: "result"`, `status: "ok"`: report success and inspect `result.handedness`, `result.calibrated_urdf`, `result.sdk_user`, and `result.frames_per_pose` when present. Verify the reported user and hand side match the user's intent.
-- `event: "error"`, `status: "failed"`: report `error.failure`, `error.reason`, `error.code`, and `error.message`; `error.kind` is the standard category (`failed`, `usage`, `refused`, `unavailable`, `internal`, or `cancelled`) and `error.hint` is empty when there is no suggestion. Use any included `device` and `user` context. The process exit code matches `error.code` (`2` for default-user protection or a device that is not a Wuji Glove, `4` for connection failure or timeout, otherwise `1`). A pose collection timeout after 120 seconds ends the entire calibration run; the CLI does not retry that pose.
+- `event: "error"`, `status: "failed"`: report `error.failure`, `error.reason`, `error.code`, and `error.message`; `error.kind` is the standard category (`failed`, `usage`, `refused`, `unavailable`, `internal`, or `cancelled`) and `error.hint` is empty when there is no suggestion. Use any included `device` and `user` context. The process exit code matches `error.code` (`2` for default-user protection or a device that is not a WUJI Glove, `4` for connection failure or timeout, otherwise `1`). A pose collection timeout after 120 seconds ends the entire calibration run; the CLI does not retry that pose.
 - `event: "cancelled"`, `status: "cancelled"`: report a clean user cancellation. Exit code is `130`. When the cancel came from Ctrl+C the process ends by SIGINT, so check for termination by SIGINT as well as status 130 (Python `subprocess` reports `-2`); when it came from Esc or `q` at a prompt it is a plain exit status 130. On Windows the process ends with `0xC000013A`.
 
 Also check the process exit code. Do not treat a stream that ends without a terminal event as success.
@@ -131,9 +131,9 @@ When the user asks to stop, send Ctrl+C once. The CLI asks the SDK operation to 
 ### Resolve Common Failures
 
 - `the default SDK user cannot run hand model calibration`: ask the user to create a named user with `wuji user create <name>` and activate it with `wuji user switch <name>`, then request confirmation before retrying.
-- `no device found`: check power, USB, and local-network reachability; use `wuji devices --json` only for discovery troubleshooting.
+- `no device found`: check power, USB, and local-network reachability; use `wuji device list --no-probe --json` only for discovery troubleshooting.
 - `found N devices`: show the candidate SNs and ask the user to choose one; never select automatically.
-- `hand model calibration requires a connected Wuji Glove`: the selected device is the wrong type or lacks the calibration capability.
+- `hand model calibration requires a connected WUJI Glove`: the selected device is the wrong type or lacks the calibration capability.
 - Connection failure / `session already in use`: hand-model calibration requires an exclusive device session (switching between `--address`, `--sn`, or no selector will not bypass it); wait for or close the program holding the device and retry the same device.
 - Pose timeout / `0x4101`: the current pose did not pass within 120 seconds and the whole run failed. Ask the human to adjust the pose or review the tutorial, then request confirmation before running the command again. `--timeout-s` is the separate overall command deadline and does not change the SDK's 120-second per-pose limit.
 - Disconnect during collection: restore connectivity and restart only after the user confirms.

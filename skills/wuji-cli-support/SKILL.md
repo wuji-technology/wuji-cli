@@ -1,10 +1,10 @@
 ---
 name: wuji-cli-support
-description: "Use when a customer needs guided troubleshooting or a support report for a Wuji device that freezes, disconnects, or behaves unexpectedly, including unresolved wuji command failures. Gather missing facts, collect and inspect evidence, check official troubleshooting sources, and produce a copy-paste report with available attachments for support@wuji.tech. For a standalone health check use wuji-cli-doctor. For log export alone use wuji-cli-logs without starting an interview."
-compatibility: Requires Wuji CLI installed with the wuji executable available on PATH, access to local logs and ZIP contents, and wuji-cli-doctor and wuji-cli-logs skills. Online issue matching requires access to docs.wuji.tech. Run `wuji update --skills` first so these skills match the installed CLI version.
+description: "Use when a customer needs guided troubleshooting or a support report for a WUJI device that freezes, disconnects, or behaves unexpectedly, including unresolved wuji command failures. Gather missing facts, collect and inspect evidence, check official troubleshooting sources, and produce a copy-paste report with available attachments for support@wuji.tech. For a standalone health check use wuji-cli-doctor. For log export alone use wuji-cli-logs without starting an interview."
+compatibility: Requires WUJI CLI installed with the wuji executable available on PATH, access to local logs and ZIP contents, and wuji-cli-doctor and wuji-cli-logs skills. Online issue matching requires access to docs.wuji.tech. Run `wuji update --skills` first so these skills match the installed CLI version.
 metadata:
   author: wuji-technology
-  version: "2026.12.7"
+  version: "2026.12.21"
   requires:
     bins:
       - wuji
@@ -37,14 +37,14 @@ Read the conversation and any supplied evidence first. Reuse results for the sam
 When identity or reachability evidence is missing, use the relevant command:
 
 ```bash
-wuji devices --json
+wuji device list --no-probe --json
 wuji device list --json
 ```
 
-`wuji devices` only scans (alias of `wuji device list --no-probe`); `wuji device list` (alias `wuji ping`) also probes each device. Use `--sn <SN>` for a known target: it exits 0 when the device is `reachable`, 4 when it is offline, busy, or unroutable, and 3 on an address conflict; with `wuji devices` (`--no-probe`) exit 0 only means the device answered the scan, not that a session can be opened. Under `--json` / `--jsonl` that failure still prints one document: the report plus an `error` object (`code`, `kind`, `reason`, `message`, `hint`); read it from stdout, not stderr. Record device type, SN, firmware, transport, and `status`. Distinguish discovery from successful connection: a device listed by `wuji devices` may still be `busy` or `offline` in `wuji device list`. No discovery result doesn't prove that a previously reported device is offline.
+`wuji device list --no-probe` (alias `wuji devices`) only scans. `wuji device list` (alias `wuji ping`) also probes each device. Use `--sn <SN>` for a known target: it exits 0 when the device is `reachable`, 4 when it is offline, busy, or unroutable, and 3 on an address conflict. With `wuji device list --no-probe`, exit 0 only means the device answered the scan, not that a session can be opened. Under `--json` / `--jsonl` that failure still prints one document: the report plus an `error` object (`code`, `kind`, `reason`, `message`, `hint`); read it from stdout, not stderr. Record device type, SN, firmware, transport, and `status`. A device listed by `wuji device list --no-probe` may still be `busy` or `offline` in `wuji device list`. No discovery result doesn't prove that a previously reported device is offline.
 
-- **Wuji Hand 2:** Ask about freezes, communication loss, or enable/engage failures as relevant.
-- **Wuji Glove:** Ask about EMF disconnects or tactile anomalies as relevant.
+- **WUJI Hand 2:** Ask about freezes, communication loss, or enable/engage failures as relevant.
+- **WUJI Glove:** Ask about EMF disconnects or tactile anomalies as relevant.
 - **No device found:** Continue with host evidence. Doctor still checks the environment and discovery. UDP subnet checks may be skipped when no UDP device is found.
 
 ### Step 2 — Fill Information Gaps
@@ -88,8 +88,8 @@ wuji logs export --days <N> --with-dump --json
 
 `--with-dump` includes existing communication dump files in the selected range. It doesn't start a new recording or guarantee that dumps exist. Export scans all devices, even if a preceding doctor command targeted one SN.
 
-- **Device snapshots:** Export collects a diagnostics snapshot and Flash history for Wuji Hand 2, and Flash history only for Wuji Glove—no glove snapshot. Unsupported Flash capability is recorded, not counted as a collection failure, and produces no Flash history file. Actual collection errors remain failures. Don't run a separate dump by default. If the export records a snapshot or Flash collection error and a targeted retry has a concrete reason to succeed, use `wuji logs dump --sn <SN> --json`. A scan-based dump skips a Flash-only device with unsupported Flash history, but explicitly targeting it still fails. List verified extra files separately because they aren't added to the ZIP. Don't repeat a failed collection without a relevant change in conditions.
-- **Concurrent access:** Wuji devices generally support multiple readers and one writer. Keep the customer's control program running during read-only evidence collection. Don't infer an access conflict or degraded collection merely because another program is running. If a command actually reports an access conflict or collection failure, record the original error and collect the remaining evidence. Don't require stopping the customer's program to produce a report or assume every device, version, and operation supports concurrent access.
+- **Device snapshots:** Export collects a diagnostics snapshot and Flash history for WUJI Hand 2, and Flash history only for WUJI Glove—no glove snapshot. Unsupported Flash capability is recorded, not counted as a collection failure, and produces no Flash history file. Actual collection errors remain failures. Don't run a separate dump by default. If the export records a snapshot or Flash collection error and a targeted retry has a concrete reason to succeed, use `wuji logs dump --sn <SN> --json`. A scan-based dump skips a Flash-only device with unsupported Flash history, but explicitly targeting it still fails. List verified extra files separately because they aren't added to the ZIP. Don't repeat a failed collection without a relevant change in conditions.
+- **Concurrent access:** WUJI devices generally support multiple readers and one writer. Keep the customer's control program running during read-only evidence collection. Don't infer an access conflict or degraded collection merely because another program is running. If a command actually reports an access conflict or collection failure, record the original error and collect the remaining evidence. Don't require stopping the customer's program to produce a report or assume every device, version, and operation supports concurrent access.
 - **Command failure:** Record the command, exit code, and error from stdout or stderr as appropriate. A failure doesn't abort the support workflow. Distinguish partial collection with a ZIP from failure to create a ZIP. After a correctable output-path or disk-space failure, a corrected export attempt is allowed. Never invent an attachment path or delete customer files to make room.
 
 ### Step 4 — Inspect and Reconcile Evidence
@@ -125,7 +125,7 @@ After an approved action, record the result. Close the workflow only when the cu
 Render this template in the customer's language. Repeat device entries for each affected device and distinguish customer-reported identity from discovered devices. Keep original error codes and short log excerpts unchanged except for required privacy redaction.
 
 ```text
-[Wuji Support Report]
+[WUJI Support Report]
 Devices: <type, SN, firmware, role in the affected setup, source, and observed discovery/connection/check state>
 Symptom: <customer's observation>
 Reproduction: <previously observed steps and timing, or not provided>
