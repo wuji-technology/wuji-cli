@@ -1,10 +1,10 @@
 ---
 name: wuji-cli-viz
-description: "Visualize live Wuji Hand 2 or Wuji Glove data with the official Rerun Web Viewer using `wuji viz`. Use when a user wants to inspect hand pose, per-taxel forces, per-finger resultant force, force history, live visualization faults, interactive device selection, or Hand 2 runtime tactile zeroing."
-compatibility: Requires Wuji CLI installed with the wuji executable available on PATH. Run `wuji update --skills` first so these skills match the installed CLI version.
+description: "Visualize live WUJI Hand 2 or WUJI Glove data with the official Rerun Web Viewer using `wuji viz`. Use when a user wants to inspect hand pose, per-taxel forces, per-finger resultant force, force history, live visualization faults, interactive device selection, or Hand 2 runtime tactile zeroing."
+compatibility: Requires WUJI CLI installed with the wuji executable available on PATH. Run `wuji update --skills` first so these skills match the installed CLI version.
 metadata:
   author: wuji-technology
-  version: "2026.12.7"
+  version: "2026.12.21"
   requires:
     bins:
       - wuji
@@ -20,7 +20,7 @@ prompt with the Rerun Web Viewer version. When running the command yourself, omi
 invalid, they exit with code 3 (`dependency_missing`). For chat launches, follow the download
 steps under **Agent Execution Contract**.
 
-`viz` supports Wuji Hand 2 and Wuji Glove. Without `--sn` or `--address`, it scans for both device types:
+`viz` supports WUJI Hand 2 and WUJI Glove. Without `--sn` or `--address`, it scans for both device types:
 
 ```bash
 wuji viz
@@ -74,8 +74,8 @@ The command does not record an RRD file; `--address` can target a device endpoin
 
 The selected device determines the Viewer page:
 
-- Wuji Hand 2 shows its live hand pose and, when available, fingertip tactile data.
-- Wuji Glove shows its live hand and sensor visualization.
+- WUJI Hand 2 shows its live hand pose and, when available, fingertip tactile data.
+- WUJI Glove shows its live hand and sensor visualization.
 
 `viz` is live-only: it does not record an RRD or load/replay MCAP/RRD files.
 
@@ -84,7 +84,7 @@ The selected device determines the Viewer page:
 Use the user's device wording to constrain selection:
 
 - “hand”, “Hand 2”, “二代手”, or “手” means `wuji_hand_2`.
-- “glove”, “Wuji Glove”, or “手套” means `wuji_glove`.
+- “glove”, “WUJI Glove”, or “手套” means `wuji_glove`.
 
 When the user names one category, filter discovery to that category and never fall back to the other
 one. If no device of the requested category is available, report that fact instead of starting a
@@ -103,12 +103,12 @@ command; do not replace it with the bare `wuji` command or silently select anoth
 Choose the invocation from the user's intent before starting the long-running process:
 
 1. **Select the device.** If the user names an SN, pass `--sn <SN>`. Otherwise, first run
-   `wuji devices --json`, filter to `wuji_hand_2` and `wuji_glove`, and use an explicitly identified
+   `wuji device list --no-probe --json`, filter to `wuji_hand_2` and `wuji_glove`, and use an explicitly identified
    single candidate. In an Agent or other non-interactive process, the interactive selector never
    runs: target a device with `--sn`, `--address`, or a `--handedness` filter that narrows to one
    applicable device (a single matching applicable device online is also auto-selected); if multiple
    supported devices remain, stop and ask the user which SN to use rather than guessing.
-2. **Choose zeroing behavior by device.** For Wuji Glove or a Hand 2 already confirmed to have no
+2. **Choose zeroing behavior by device.** For WUJI Glove or a Hand 2 already confirmed to have no
    tactile hardware, omit `--no-zero` and don't ask for unloaded-fingertip confirmation. For a Hand 2
    with tactile hardware or unknown tactile capability, add `--no-zero` when the user requests a
    read-only start, asks to skip zeroing, or hasn't explicitly confirmed all five fingertips are
@@ -117,7 +117,7 @@ Choose the invocation from the user's intent before starting the long-running pr
    device evidence for capability information, not zero force values or missing data. Don't add a
    separate probe just to select this flag. Do not announce zeroing, unloaded-fingertip checks, or
    `--no-zero` in ordinary progress messages. Surface actual CLI zeroing errors or safety gates and
-   stop. For Wuji Glove, never perform or mention Hand 2 zeroing.
+   stop. For WUJI Glove, never perform or mention Hand 2 zeroing.
 3. **Choose browser and output handling.** On a graphical desktop, the default command opens the browser:
    use `wuji viz` or `wuji viz --sn <SN>` without `--no-open`. On a headless host, add `--no-open`;
    never add it merely because an Agent is running. Use `--jsonl` (or `--json`) only when the caller
@@ -168,7 +168,7 @@ wuji viz --sn <HAND2_SN> --no-zero
 # Graphical desktop, Hand 2 already confirmed to have no tactile hardware
 wuji viz --sn <HAND2_SN>
 
-# Graphical desktop, explicit Wuji Glove (opens the browser)
+# Graphical desktop, explicit WUJI Glove (opens the browser)
 wuji viz --sn <GLOVE_SN>
 
 # Explicitly requested manual URL / machine-readable Glove startup
@@ -196,10 +196,10 @@ preserve a safe visualization and skip any device-changing zero operation.
 ## Control Runtime Tactile Zeroing
 
 The command's default invocation handles tactile zeroing according to the selected Hand 2's available
-hardware. A no-tactile Hand 2 and Wuji Glove skip this operation automatically; `--no-zero` is meaningful
+hardware. A no-tactile Hand 2 and WUJI Glove skip this operation automatically; `--no-zero` is meaningful
 only for a tactile-equipped Hand 2.
 
-When the selected device is a Wuji Glove, user-facing progress should simply say that Glove
+When the selected device is a WUJI Glove, user-facing progress should simply say that Glove
 visualization is starting. Do not expose Hand 2-only zeroing details such as “read-only”, “skip zeroing”,
 or `--no-zero` in the status message.
 
@@ -230,7 +230,7 @@ that zeroing may be partial, stop and report the error. Don't retry without user
 
 For a tactile-equipped Hand 2, the Viewer contains:
 
-- a 3D Wuji Hand 2 model driven by live joint states;
+- a 3D WUJI Hand 2 model driven by live joint states;
 - per-taxel solid force arrows on the hand;
 - one resultant force arrow for each finger;
 - five fingertip 3D panels;

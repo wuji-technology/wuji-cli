@@ -9,17 +9,7 @@ $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 
 $repo = if ($env:GITHUB_REPO) { $env:GITHUB_REPO } else { "wuji-technology/wuji-cli" }
-$userAgent = "wuji-cli-installer"
-# GitHub API 匿名配额是 60 次/时/IP，共享 / NAT 出口很容易耗尽。
-# GH_TOKEN / GITHUB_TOKEN（变量与优先级同 `wuji update`）可把配额提到 5000 次/时；
-# 空值与纯空白按未设置处理。
-$githubToken = if ($env:GH_TOKEN -and $env:GH_TOKEN.Trim()) {
-    $env:GH_TOKEN.Trim()
-} elseif ($env:GITHUB_TOKEN -and $env:GITHUB_TOKEN.Trim()) {
-    $env:GITHUB_TOKEN.Trim()
-} else {
-    $null
-}
+$headers = @{ "User-Agent" = "wuji-cli-installer" }
 $lock = $null
 $tempDir = $null
 $pending = $null
@@ -52,16 +42,22 @@ function Prompt-YesNo([string]$Prompt) {
 
 function Install-Skills([string]$Repo, [string]$Version) {
     $scriptUrl = "https://raw.githubusercontent.com/$Repo/main/scripts/install-skills.ps1"
+    $skillsScript = Join-Path ([IO.Path]::GetTempPath()) ("wuji-skills-" + [Guid]::NewGuid().ToString("N") + ".ps1")
     try {
-        $defaultSkillsDir = Join-Path ([Environment]::GetFolderPath("UserProfile")) ".agents\skills"
-        $params = @{"Repo" = $repo; "InstallDir" = $defaultSkillsDir}
+        $params = @{"Repo" = $Repo}
         if ($Version) { $params["Version"] = $Version }
-        # 取回的文本可能带 UTF-8 BOM（install-skills.ps1 首行就带 BOM），Windows PowerShell 5.1
-        # 的 scriptblock 解析器会把它当成非法字符，先剥掉。
-        $body = ([string](Invoke-RestMethod $scriptUrl)).TrimStart([char]0xFEFF)
-        & ([scriptblock]::Create($body)) @params
+        # 脚本是下载文件，不交给 Windows PowerShell 5.1 的网页解析器处理。
+        Invoke-WebRequest -UseBasicParsing -Uri $scriptUrl -OutFile $skillsScript -ErrorAction Stop
+        if ((Get-Item -LiteralPath $skillsScript).Length -eq 0) {
+            throw 'Downloaded Skills installer is empty.'
+        }
+        # 与公开安装入口一样按命令执行，不要求系统允许执行 .ps1 文件。
+        $source = [IO.File]::ReadAllText($skillsScript, [Text.Encoding]::UTF8)
+        & ([scriptblock]::Create($source)) @params
     } catch {
         Write-Warn "Skills installation failed, skipping: $_"
+    } finally {
+        Remove-Item -LiteralPath $skillsScript -Force -ErrorAction SilentlyContinue
     }
 }
 
@@ -96,148 +92,191 @@ function Add-ToUserPath([string]$Directory) {
     }
 }
 
-try {
-    if (-not $InstallDir) {
-        if (-not $env:LOCALAPPDATA) {
-            throw "LOCALAPPDATA is not set; cannot choose a user installation directory."
-        }
-        $InstallDir = Join-Path $env:LOCALAPPDATA "Programs\Wuji\bin"
-    }
-
-    $nativeArch = if ($env:PROCESSOR_ARCHITEW6432) {
-        $env:PROCESSOR_ARCHITEW6432
+function Get-ReleaseChecksums([string]$Version) {
+    $releaseBase = "https://github.com/$repo/releases"
+    $sumsUrl = if ($Version -ceq 'latest') {
+        "$releaseBase/latest/download/SHA256SUMS"
     } else {
-        $env:PROCESSOR_ARCHITECTURE
+        "$releaseBase/download/v$Version/SHA256SUMS"
     }
-    if ($nativeArch -ne "AMD64") {
-        throw "Unsupported Windows architecture: $nativeArch (only x86_64 is supported)."
-    }
-
-    $headers = @{ "User-Agent" = $userAgent }
-    if ($githubToken) {
-        $headers["Authorization"] = "Bearer $githubToken"
-    }
-    if ($Version -eq "latest") {
-        $apiUrl = "https://api.github.com/repos/$repo/releases/latest"
-    } else {
-        $Version = $Version.TrimStart('v')
-        $apiUrl = "https://api.github.com/repos/$repo/releases/tags/v$Version"
-    }
-
-    Write-Info "Resolving Wuji CLI $Version..."
-    $release = Invoke-RestMethod -Uri $apiUrl -Headers $headers
-    $resolvedVersion = ([string]$release.tag_name).TrimStart('v')
-    $assetName = "wuji_${resolvedVersion}_x86_64-pc-windows-gnullvm.zip"
-    $assets = @($release.assets | Where-Object { $_.name -eq $assetName })
-    if ($assets.Count -ne 1) {
-        throw "Release v$resolvedVersion does not contain $assetName."
-    }
-    $asset = $assets[0]
-
-    $digestProperty = $asset.PSObject.Properties["digest"]
-    if (-not $digestProperty -or -not ([string]$digestProperty.Value).StartsWith("sha256:")) {
-        throw "Release asset $assetName does not publish a SHA-256 digest."
-    }
-    $expectedHash = ([string]$digestProperty.Value).Substring(7).ToLowerInvariant()
-
-    $tempDir = Join-Path ([IO.Path]::GetTempPath()) ("wuji-install-" + [Guid]::NewGuid().ToString("N"))
-    $extractDir = Join-Path $tempDir "extract"
-    $archive = Join-Path $tempDir $assetName
-    New-Item -ItemType Directory -Path $extractDir -Force | Out-Null
-
-    Write-Info "Downloading $assetName..."
-    Invoke-WebRequest -UseBasicParsing -Uri $asset.browser_download_url -Headers $headers -OutFile $archive
-
-    $actualHash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
-    if ($actualHash -ne $expectedHash) {
-        throw "SHA-256 mismatch for $assetName. Expected $expectedHash, got $actualHash."
-    }
-    Write-Info "SHA-256 verified: $actualHash"
-
-    Expand-Archive -LiteralPath $archive -DestinationPath $extractDir
-    $binary = Join-Path $extractDir "wuji.exe"
-    $files = @(Get-ChildItem -LiteralPath $extractDir -File -Recurse)
-    if ($files.Count -ne 1 -or -not [string]::Equals(
-        $files[0].FullName,
-        $binary,
-        [StringComparison]::OrdinalIgnoreCase
-    )) {
-        throw "$assetName must contain exactly one root-level wuji.exe."
-    }
-
-    $versionOutput = (& $binary --version 2>&1) -join " "
-    $versionExitCode = $LASTEXITCODE
-    $versionTokens = @($versionOutput -split '\s+' | Where-Object { $_ })
-    $reportedVersion = if ($versionTokens.Count -gt 0) { $versionTokens[-1] } else { $null }
-    if ($versionExitCode -ne 0 -or $reportedVersion -ne $resolvedVersion) {
-        throw "Downloaded wuji.exe failed version validation for v$resolvedVersion."
-    }
-
-    New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
-    $lockPath = Join-Path $InstallDir ".install.lock"
+    Write-Info "Resolving WUJI CLI $Version..."
     try {
-        $lock = [IO.File]::Open(
-            $lockPath,
-            [IO.FileMode]::OpenOrCreate,
-            [IO.FileAccess]::ReadWrite,
-            [IO.FileShare]::None
-        )
+        $sums = (Invoke-WebRequest -UseBasicParsing -Uri $sumsUrl -Headers $headers).Content
     } catch {
-        throw "Another Wuji CLI install or update is using $InstallDir."
+        $response = $_.Exception.PSObject.Properties['Response']
+        $hint = if ($response -and $response.Value -and [int]$response.Value.StatusCode -eq 404) {
+            "Choose a published version with a checksum file."
+        } else {
+            "Check your network connection and retry."
+        }
+        throw "Cannot download SHA256SUMS for $Version from $repo. $hint $($_.Exception.Message)"
+    }
+    if ($sums -is [byte[]]) {
+        return [Text.Encoding]::UTF8.GetString($sums)
+    }
+    return $sums
+}
+
+try {
+    $skipCli = $env:WUJI_SKIP_CLI -ceq '1'
+    $skipSkills = $env:WUJI_SKIP_SKILLS -ceq '1'
+    if (-not $Version) { $Version = 'latest' }
+    if ((-not $skipCli -or -not $skipSkills) -and $Version -cne 'latest') {
+        if ($Version -notmatch '\A[vV]?[0-9]+\.[0-9]+\.[0-9]+\z') {
+            throw "Invalid version '$Version' (expected X.Y.Z, vX.Y.Z, or 'latest')."
+        }
+        $Version = $Version -creplace '\A[vV]', ''
+    }
+    $resolvedVersion = $Version
+    $releaseBase = "https://github.com/$repo/releases"
+    if (-not $skipCli) {
+        if (-not $InstallDir) {
+            if (-not $env:LOCALAPPDATA) {
+                throw "LOCALAPPDATA is not set; cannot choose a user installation directory."
+            }
+            $InstallDir = Join-Path $env:LOCALAPPDATA "Programs\Wuji\bin"
+        }
+
+        $nativeArch = if ($env:PROCESSOR_ARCHITEW6432) {
+            $env:PROCESSOR_ARCHITEW6432
+        } else {
+            $env:PROCESSOR_ARCHITECTURE
+        }
+        if ($nativeArch -ne "AMD64") {
+            throw "Unsupported Windows architecture: $nativeArch (only x86_64 is supported)."
+        }
     }
 
-    $destination = Join-Path $InstallDir "wuji.exe"
-    $pending = Join-Path $InstallDir (".wuji-install-" + [Guid]::NewGuid().ToString("N") + ".exe")
-    $backup = Join-Path $InstallDir ".wuji-install-backup.exe"
-    Copy-Item -LiteralPath $binary -Destination $pending
+    if (-not $skipCli) {
+        $sums = Get-ReleaseChecksums $Version
+        $versionPattern = if ($Version -ceq 'latest') { '[0-9]+\.[0-9]+\.[0-9]+' } else { [regex]::Escape($Version) }
+        $entries = [regex]::Matches($sums, "(?m)^(?<hash>[0-9a-fA-F]{64})  wuji_(?<version>$versionPattern)_x86_64-pc-windows-gnullvm\.zip\r?$")
+        if ($entries.Count -ne 1) {
+            throw "SHA256SUMS has no unique valid entry for $Version (x86_64-pc-windows-gnullvm)."
+        }
+        $resolvedVersion = $entries[0].Groups['version'].Value
+        $expectedHash = $entries[0].Groups['hash'].Value.ToLowerInvariant()
+    }
 
-    if (Test-Path -LiteralPath $destination) {
+    if ($skipCli) {
+        Write-Info "WUJI_SKIP_CLI set, skipping CLI installation."
+    } else {
+        $assetName = "wuji_${resolvedVersion}_x86_64-pc-windows-gnullvm.zip"
+
+        $tempDir = Join-Path ([IO.Path]::GetTempPath()) ("wuji-install-" + [Guid]::NewGuid().ToString("N"))
+        $extractDir = Join-Path $tempDir "extract"
+        $archive = Join-Path $tempDir $assetName
+        New-Item -ItemType Directory -Path $extractDir -Force | Out-Null
+
+        Write-Info "Downloading $assetName..."
+        Invoke-WebRequest -UseBasicParsing -Uri "$releaseBase/download/v$resolvedVersion/$assetName" -Headers $headers -OutFile $archive
+
+        $actualHash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($actualHash -ne $expectedHash) {
+            throw "SHA-256 mismatch for $assetName. Expected $expectedHash, got $actualHash."
+        }
+        Write-Info "SHA-256 verified: $actualHash"
+
+        Expand-Archive -LiteralPath $archive -DestinationPath $extractDir
+        $binary = Join-Path $extractDir "wuji.exe"
+        $files = @(Get-ChildItem -LiteralPath $extractDir -File -Recurse)
+        if ($files.Count -ne 1 -or -not [string]::Equals(
+            $files[0].FullName,
+            $binary,
+            [StringComparison]::OrdinalIgnoreCase
+        )) {
+            throw "$assetName must contain exactly one root-level wuji.exe."
+        }
+
+        $versionOutput = (& $binary --version 2>&1) -join " "
+        $versionExitCode = $LASTEXITCODE
+        $versionTokens = @($versionOutput -split '\s+' | Where-Object { $_ })
+        $reportedVersion = if ($versionTokens.Count -gt 0) { $versionTokens[-1] } else { $null }
+        if ($versionExitCode -ne 0 -or $reportedVersion -ne $resolvedVersion) {
+            throw "Downloaded wuji.exe failed version validation for v$resolvedVersion."
+        }
+
+        New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
+        $lockPath = Join-Path $InstallDir ".install.lock"
+        try {
+            $lock = [IO.File]::Open(
+                $lockPath,
+                [IO.FileMode]::OpenOrCreate,
+                [IO.FileAccess]::ReadWrite,
+                [IO.FileShare]::None
+            )
+        } catch {
+            throw "Another WUJI CLI install or update is using $InstallDir."
+        }
+
+        $destination = Join-Path $InstallDir "wuji.exe"
+        $pending = Join-Path $InstallDir (".wuji-install-" + [Guid]::NewGuid().ToString("N") + ".exe")
+        $backup = Join-Path $InstallDir ".wuji-install-backup.exe"
+        Copy-Item -LiteralPath $binary -Destination $pending
+
+        if (Test-Path -LiteralPath $destination) {
+            if (Test-Path -LiteralPath $backup) {
+                Remove-Item -LiteralPath $backup -Force
+            }
+            Move-Item -LiteralPath $destination -Destination $backup
+        }
+
+        try {
+            Move-Item -LiteralPath $pending -Destination $destination
+            $pending = $null
+            $installedVersion = (& $destination --version 2>&1) -join " "
+            $installedVersionExitCode = $LASTEXITCODE
+            $installedVersionTokens = @($installedVersion -split '\s+' | Where-Object { $_ })
+            $reportedInstalledVersion = if ($installedVersionTokens.Count -gt 0) {
+                $installedVersionTokens[-1]
+            } else {
+                $null
+            }
+            if ($installedVersionExitCode -ne 0 -or $reportedInstalledVersion -ne $resolvedVersion) {
+                throw "Installed wuji.exe failed version validation."
+            }
+        } catch {
+            if (Test-Path -LiteralPath $backup) {
+                if (Test-Path -LiteralPath $destination) {
+                    Remove-Item -LiteralPath $destination -Force
+                }
+                Move-Item -LiteralPath $backup -Destination $destination
+                $backup = $null
+            }
+            throw
+        }
+
         if (Test-Path -LiteralPath $backup) {
             Remove-Item -LiteralPath $backup -Force
-        }
-        Move-Item -LiteralPath $destination -Destination $backup
-    }
-
-    try {
-        Move-Item -LiteralPath $pending -Destination $destination
-        $pending = $null
-        $installedVersion = (& $destination --version 2>&1) -join " "
-        $installedVersionExitCode = $LASTEXITCODE
-        $installedVersionTokens = @($installedVersion -split '\s+' | Where-Object { $_ })
-        $reportedInstalledVersion = if ($installedVersionTokens.Count -gt 0) {
-            $installedVersionTokens[-1]
-        } else {
-            $null
-        }
-        if ($installedVersionExitCode -ne 0 -or $reportedInstalledVersion -ne $resolvedVersion) {
-            throw "Installed wuji.exe failed version validation."
-        }
-    } catch {
-        if (Test-Path -LiteralPath $backup) {
-            if (Test-Path -LiteralPath $destination) {
-                Remove-Item -LiteralPath $destination -Force
-            }
-            Move-Item -LiteralPath $backup -Destination $destination
             $backup = $null
         }
-        throw
-    }
 
-    if (Test-Path -LiteralPath $backup) {
-        Remove-Item -LiteralPath $backup -Force
-        $backup = $null
+        Add-ToUserPath $InstallDir
+        Write-Success "WUJI CLI v$resolvedVersion installed to $destination"
+        Write-Info "Open a new terminal, then run 'wuji --help' to get started."
     }
-
-    Add-ToUserPath $InstallDir
-    Write-Success "Wuji CLI v$resolvedVersion installed to $destination"
-    Write-Info "Open a new terminal, then run 'wuji --help' to get started."
 
     # 可选：安装 Agent Skills（对齐 install-cli.sh）
     Write-Host ""
-    if ($env:WUJI_SKIP_SKILLS -eq "1") {
+    if ($skipSkills) {
         Write-Info "WUJI_SKIP_SKILLS set, skipping skills installation."
-    } elseif (Prompt-YesNo "Install Wuji CLI Agent skills?") {
-        Install-Skills -Repo $repo -Version $resolvedVersion
+    } elseif (Prompt-YesNo "Install WUJI CLI Agent skills?") {
+        $skillsVersion = $resolvedVersion
+        if ($skillsVersion -ceq 'latest') {
+            try {
+                $sums = Get-ReleaseChecksums 'latest'
+                $versions = @([regex]::Matches($sums, '(?m)^[ \t]*[0-9a-fA-F]{64}[ \t]+wuji_([0-9]+\.[0-9]+\.[0-9]+)_[^\s]+[ \t]*\r?$') |
+                    ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
+                if ($versions.Count -ne 1) { throw 'SHA256SUMS has no unique valid release version.' }
+                $skillsVersion = $versions[0]
+            } catch {
+                Write-Warn "cannot resolve latest version for skills, skipping skills installation: $_"
+                $skillsVersion = $null
+            }
+        }
+        if ($skillsVersion) {
+            Install-Skills -Repo $repo -Version $skillsVersion
+        }
     } else {
         Write-Info "Skipped. Install skills later via:"
         Write-Info "  npx skills add $repo -g"

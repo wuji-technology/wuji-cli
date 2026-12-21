@@ -2,9 +2,9 @@
 
 [![Release](https://img.shields.io/github/v/release/wuji-technology/wuji-cli)](https://github.com/wuji-technology/wuji-cli/releases)
 
-Wuji CLI is a command-line tool for Wuji devices — scan, probe connectivity, read/write parameters, subscribe to real-time topics, visualize Wuji Hand 2 and Wuji Glove data, calibrate tactile contact models, run health diagnostics, and upgrade firmware, all from the terminal.
+WUJI CLI is a command-line tool for WUJI devices — scan, probe connectivity, read/write parameters, subscribe to real-time topics, visualize WUJI Hand 2 and WUJI Glove data, calibrate tactile contact models, run health diagnostics, and upgrade firmware, all from the terminal.
 
-**Get started with [Quick Start](#quick-start). For detailed documentation, please refer to [Wuji Documentation Center](https://docs.wuji.tech/docs/en/).**
+**Get started with [Quick Start](#quick-start). For detailed documentation, please refer to [WUJI Documentation Center](https://docs.wuji.tech/docs/en/).**
 
 ## Quick Start
 
@@ -65,7 +65,7 @@ wuji device list
 
 ## Usage
 
-The examples below cover common tasks. Run `wuji <command> --help` for all options. For the full command semantics — mental model, error handling, and JSON output reference — see the [Wuji Documentation Center](https://docs.wuji.tech/docs/en/), read the [skills](skills/) directly, or [install skills](#skills-installation) for your AI agent.
+The examples below cover common tasks. Run `wuji <command> --help` for all options. For the full command semantics — mental model, error handling, and JSON output reference — see the [WUJI Documentation Center](https://docs.wuji.tech/docs/en/), read the [skills](skills/) directly, or [install skills](#skills-installation) for your AI agent.
 
 ```text
 Usage: wuji [OPTIONS] [COMMAND]
@@ -132,7 +132,7 @@ if ((Get-Content $PROFILE) -notcontains ". `"$compFile`"") {
 
 ## Documentation
 
-For detailed documentation, see the [Wuji Docs Center](https://docs.wuji.tech/docs/en/wuji-cli/latest/).
+For detailed documentation, see the [WUJI Docs Center](https://docs.wuji.tech/docs/en/wuji-cli/latest/).
 
 ## Changelog
 

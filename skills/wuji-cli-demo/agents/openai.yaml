@@ -1,0 +1,4 @@
+interface:
+  display_name: "WUJI CLI Demo"
+  short_description: "List and run built-in WUJI Hand 2 demos"
+  default_prompt: "Use $wuji-cli-demo to list or safely run built-in WUJI Hand 2 demos (opposition replay or glove teleoperation)."

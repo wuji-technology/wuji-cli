@@ -1,10 +1,10 @@
 ---
 name: wuji-cli-logs
-description: "Export, list, dump, and locate Wuji device logs using `wuji logs`. Use when you need to collect support bundles including hand model calibration recordings, collect a device-side diagnostic snapshot and flash history, inspect log files, or locate the log directory. Supports date/source filtering, device dumps, private-data redaction, and JSON output."
-compatibility: Requires Wuji CLI installed with the wuji executable available on PATH. Run `wuji update --skills` first so these skills match the installed CLI version.
+description: "Export, list, dump, and locate WUJI device logs using `wuji logs`. Use when you need to collect support bundles including hand model calibration recordings, collect a device-side diagnostic snapshot and flash history, inspect log files, or locate the log directory. Supports date/source filtering, device dumps, private-data redaction, and JSON output."
+compatibility: Requires WUJI CLI installed with the wuji executable available on PATH. Run `wuji update --skills` first so these skills match the installed CLI version.
 metadata:
   author: wuji-technology
-  version: "2026.12.7"
+  version: "2026.12.21"
   requires:
     bins:
       - wuji
@@ -13,9 +13,9 @@ metadata:
 
 ## Mental Model
 
-- **Logs are local text files** written by Wuji SDK, Studio, stderr capture, and the CLI itself, stored under `~/.wuji/logs/`. The CLI discovers and processes these files, and writes its own operation records as `cli_*.jsonl`.
-- **Text sources**: `sdk_*.log`, `studio_*.log`, `stderr_*.log`, and `cli_<date>.jsonl` — the CLI's own record of the commands it runs (command line, exit code, duration, error). `wuji sub` and `wuji completions` write no operation records. Device communication dumps (`device_*.bin`) are excluded by default and gated behind `--with-dump`. `wuji logs export` bundles `sdk`, `studio`, `stderr`, and `cli` by default; pass `--source` to narrow the set. A `wuji device check` run (alias `wuji doctor`) also records its report in the operation log, so a default bundle carries the checkup results. The operation log is redacted on export like every other text log; the local file itself stays as written, so it can be read directly while diagnosing.
-- **Export produces a single ZIP** containing the selected log files, a host snapshot (`host_snapshot.json`), doctor diagnosis results (`doctor_diagnosis.json` — the same envelope as `wuji device check --json`, with host-environment checks and per-device results all under `checks`), collected device data (`devices/<sn>_<ts>_device.json` / `_flash.jsonl`), matching hand model calibration recordings, and a manifest (`manifest.json`). Device data covers a diagnostics snapshot and Flash history for Wuji Hand 2, and Flash history only for Wuji Glove—no glove snapshot. The host snapshot and diagnosis are included even when no log files are found.
+- **Logs are local text files** written by WUJI SDK, Studio, stderr capture, and the CLI itself, stored under `~/.wuji/logs/`. The CLI discovers and processes these files, and writes its own operation records as `cli_*.jsonl`.
+- **Text sources**: `sdk_*.log`, `studio_*.log`, `stderr_*.log`, and `cli_<date>.jsonl` — the CLI's own record of the commands it runs (command line, exit code, duration, error). `wuji resource sub` and `wuji completions` write no operation records. Device communication dumps (`device_*.bin`) are excluded by default and gated behind `--with-dump`. `wuji logs export` bundles `sdk`, `studio`, `stderr`, and `cli` by default; pass `--source` to narrow the set. A `wuji device check` run (alias `wuji doctor`) also records its report in the operation log, so a default bundle carries the checkup results. The operation log is redacted on export like every other text log; the local file itself stays as written, so it can be read directly while diagnosing.
+- **Export produces a single ZIP** containing the selected log files, a host snapshot (`host_snapshot.json`), doctor diagnosis results (`doctor_diagnosis.json` — the same envelope as `wuji device check --json`, with host-environment checks and per-device results all under `checks`), collected device data (`devices/<sn>_<ts>_device.json` / `_flash.jsonl`), matching hand model calibration recordings, and a manifest (`manifest.json`). Device data covers a diagnostics snapshot and Flash history for WUJI Hand 2, and Flash history only for WUJI Glove—no glove snapshot. The host snapshot and diagnosis are included even when no log files are found.
 - **Calibration recordings are automatic**: runs from `~/.wuji/calibration/recordings/` that intersect the same inclusive local-date range are copied under `calibration-recordings/<run_id>/`. Partial or legacy runs with no `ended_at` are filtered as a single point at their local `started_at` date.
 - **Recording manifest compatibility**: new hand-model runs use `schema_version: 2` and `calibration_type: "hand_model"`; export also accepts legacy schema 1 / `"ik"` runs and preserves every source manifest unchanged.
 - **Redaction is layered**: credentials (JWT, Bearer Token, API Key, Token, License, Password, AWS Key) are always redacted; private data (username, user paths, hostname, SSID, IPv4, MAC) is redacted by default and can be disabled via `--no-redact` (internal builds only). Calibration `.mcap` files contain raw motion data and are never redacted.
@@ -29,7 +29,7 @@ metadata:
 | `wuji logs path`   | Print the log directory path                         |
 | `wuji logs list`   | List available log files with size and date          |
 | `wuji logs export` | Export logs, calibration recordings, snapshot, and diagnosis into a ZIP bundle |
-| `wuji logs dump`   | Collect a diagnostics snapshot + Flash history for Wuji Hand 2, or Flash history only for Wuji Glove (no snapshot) |
+| `wuji logs dump`   | Collect a diagnostics snapshot + Flash history for WUJI Hand 2, or Flash history only for WUJI Glove (no snapshot) |
 
 ## Common Usage
 
@@ -55,7 +55,7 @@ wuji logs export --with-dump
 # Write the ZIP to a specific path
 wuji logs export -o /tmp/support-bundle.zip
 
-# Collect a diagnostics snapshot + Flash history for Wuji Hand 2, or Flash history only for Wuji Glove (no snapshot)
+# Collect a diagnostics snapshot + Flash history for WUJI Hand 2, or Flash history only for WUJI Glove (no snapshot)
 wuji logs dump                          # scan all devices
 wuji logs dump --sn <SN>                # single device
 wuji logs dump --sn <SN> -o /tmp/dump   # write to a directory
@@ -110,8 +110,8 @@ unzip -l ~/Desktop/support.zip
 #   logs/YYYY-MM-DD/studio_*.log
 #   logs/YYYY-MM-DD/stderr_*.log
 #   logs/YYYY-MM-DD/cli_*.jsonl     (CLI operation records, included by default)
-#   devices/<sn>_<ts>_device.json   (Wuji Hand 2 diagnostics snapshot only)
-#   devices/<sn>_<ts>_flash.jsonl   (Wuji Hand 2 / Wuji Glove Flash history, if collected)
+#   devices/<sn>_<ts>_device.json   (WUJI Hand 2 diagnostics snapshot only)
+#   devices/<sn>_<ts>_flash.jsonl   (WUJI Hand 2 / WUJI Glove Flash history, if collected)
 #   calibration-recordings/<run_id>/manifest.json
 #   calibration-recordings/<run_id>/full.mcap
 #   calibration-recordings/<run_id>/steps/*.mcap  (completed steps only)
@@ -124,6 +124,6 @@ unzip -l ~/Desktop/support.zip
 | `failed to scan log directory`           | Log directory does not exist or is inaccessible. The CLI still produces a bundle with snapshot and diagnosis. |
 | `failed to create zip bundle`            | Output path is not writable or disk is full. Check permissions and free space.                                |
 | Bundle exceeds 300 MB                    | A warning is printed. Use `--days` to narrow the date range or exclude dumps.                                 |
-| `skipped (no device found)` in diagnosis | No Wuji devices were detected. The export continues with available data.                                      |
+| `skipped (no device found)` in diagnosis | No WUJI devices were detected. The export continues with available data.                                      |
 
 Add `--help` after any `wuji logs` subcommand to see detailed help and all available options.
